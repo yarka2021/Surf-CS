@@ -429,17 +429,24 @@ function knifeSkinApply(){
  }
 }
 function selectKnife(id){
- if(!knifeObjects[id]&&id!=='bayonet'){toast('Модель ещё загружается');return}
+ // Разрешаем выбрать нож ещё до окончания загрузки GLB. Выбор запоминается,
+ // а сама модель автоматически включится сразу после загрузки.
+ if(!KNIFE_LIST.some(x=>x[0]===id))return;
  selectedKnife=id;try{save('surfKnifeModel',id)}catch(e){}
  for(const k in knifeObjects)if(knifeObjects[k])knifeObjects[k].visible=k===id;
- const bar=$('knifeModels');if(bar)bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.knife===id));
+ const bar=$('knifeModels');if(bar)bar.querySelectorAll('button').forEach(b=>{
+  b.classList.toggle('on',b.dataset.knife===id);
+  const item=KNIFE_LIST.find(x=>x[0]===b.dataset.knife);
+  b.textContent=item?item[1]+(b.dataset.knife===id&&!knifeObjects[id]?' · загрузка…':''):b.textContent;
+ });
  hud();
+ if(!knifeObjects[id])toast('Нож выбран — загружается модель');
 }
 function drawKnifeChoices(){
  const bar=$('knifeModels');if(!bar)return;
  bar.replaceChildren(Object.assign(document.createElement('span'),{textContent:'Нож для сёрфа:'}));
- KNIFE_LIST.forEach(([id,name])=>{const b=document.createElement('button');b.textContent=name;b.dataset.knife=id;b.className=id===selectedKnife?'on':'';
-  b.disabled=id!=='bayonet'&&!knifeObjects[id];b.title=b.disabled?'Модель загружается':'Выбрать '+name;b.onclick=()=>selectKnife(id);bar.append(b)});
+ KNIFE_LIST.forEach(([id,name])=>{const b=document.createElement('button');b.textContent=name+(id===selectedKnife&&!knifeObjects[id]?' · загрузка…':'');b.dataset.knife=id;b.className=id===selectedKnife?'on':'';
+  b.disabled=false;b.title='Выбрать '+name;b.onclick=()=>selectKnife(id);bar.append(b)});
 }
 
 
@@ -511,7 +518,9 @@ async function loadKnifeAssets(){
     source.traverse(n=>{if(n.isMesh){n.frustumCulled=false;if(n.material){
       n.material=Array.isArray(n.material)?n.material.map(prep):prep(n.material);
     }}});
-    holder.visible=false;knife.add(holder);knifeObjects[id]=holder;resolve();
+    holder.visible=false;knife.add(holder);knifeObjects[id]=holder;
+    if(selectedKnife===id){holder.visible=true;drawKnifeChoices();hud()}
+    resolve();
    }catch(e){reject(e)}},reject));
   }catch(e){console.warn('Не удалось загрузить модель ножа',name,e)}
   drawKnifeChoices();
